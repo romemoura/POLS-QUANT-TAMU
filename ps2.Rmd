@@ -1,13 +1,11 @@
 ---
 title: "problem set-2"
 author: "Romero Moura"
-output:
-  html_document:
-    df_print: paged
+output: github_document
 ---
 
 ```{r setup, include=TRUE}
-knitr::opts_chunk$set(echo = TRUE)
+knitr::opts_chunk$set(echo = FALSE)
 ```
 ```{r}
 library("boot")
