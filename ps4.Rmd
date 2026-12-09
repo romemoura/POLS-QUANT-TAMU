@@ -1,0 +1,117 @@
+---
+title: "problem set 4"
+author: "Romero Moura"
+output: pdf_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE)
+
+library(dplyr)
+
+
+
+```
+
+1) The slope is indicating that there is a postive relationship between one's feeling thermometer for Democrats and one's feelings toward immigration. A one-unit increase in one's feelings towards Democrats/the Democratic Party is associated with a 0.0159 increase in units of feelings toward immigration. So, in other words, moving about 6.3 points up in one's reported feelings for Democrats is associated with a full category increase in our new 1-5 ordinal category of the immigration feeling thermometer.
+
+```{r}
+data <- read.csv("thermometers_hw04.csv")
+
+
+# make it into an ordinal avr
+data <- data %>%
+  mutate(immi_ordinal = case_when(
+    ft_immig >= 0  & ft_immig <= 20  ~ 1,
+    ft_immig > 20  & ft_immig <= 40  ~ 2,
+    ft_immig > 40  & ft_immig <= 60  ~ 3,
+    ft_immig > 60  & ft_immig <= 80  ~ 4,
+    ft_immig > 80  & ft_immig <= 100 ~ 5,
+    TRUE ~ NA_real_
+  ))
+# fit model
+im_dem_lin <- lm(immi_ordinal ~ ft_dem, data = data)
+summary(im_dem_lin)
+```
+
+
+2) The slopes are reported in the small table below. As you can see, the sloped get much smaller as our dichotomized variables represent inclusion in the highest categories of the immigration feeling thermometer. All coefficients are smaller than the one from the previous model. 
+```{r}
+# dichotomize the variable into multiple variables
+data <- data %>%
+  mutate(
+    imm_2 = as.numeric(immi_ordinal >= 2),
+    imm_3 = as.numeric(immi_ordinal >= 3),
+    imm_4 = as.numeric(immi_ordinal >= 4),
+    imm_5 = as.numeric(immi_ordinal >= 5)
+  )
+
+# fit model for each new variable
+model_2 <- lm(imm_2 ~ ft_dem, data = data)
+model_3 <- lm(imm_3 ~ ft_dem, data = data)
+model_4 <- lm(imm_4 ~ ft_dem, data = data)
+model_5 <- lm(imm_5 ~ ft_dem, data = data)
+
+
+
+# Fit models
+model_2 <- lm(imm_2 ~ ft_dem, data = data)
+model_3 <- lm(imm_3 ~ ft_dem, data = data)
+model_4 <- lm(imm_4 ~ ft_dem, data = data)
+model_5 <- lm(imm_5 ~ ft_dem, data = data)
+
+# extract coefs
+models <- list(model_2, model_3, model_4, model_5)
+
+results <- do.call(rbind, lapply(seq_along(models), function(i) {
+  coef_summary <- summary(models[[i]])$coefficients
+
+  data.frame(
+    Model = paste("Model", i + 1),
+    Variable = rownames(coef_summary),
+    Estimate = coef_summary[, "Estimate"],
+    SE = coef_summary[, "Std. Error"],
+    t_value = coef_summary[, "t value"],
+    p_value = coef_summary[, "Pr(>|t|)"]
+  )
+}))
+
+# display table
+knitr::kable(
+  results,
+  digits = 3,
+  caption = "Regression Results"
+)
+
+
+```
+3) The residuals do not appear to have constant variance. For both models, the residuals are sloping downward as the fitted values increase. In addition, they also appear to be following parallel lines. They follow these parallel lines because the dependent variable only takes on a handful of values. 
+```{r}
+plot(im_dem_lin, which = 1)
+
+plot(model_3, which = 1)
+```
+
+4) As k increases, the slope of the model becomes closer to that of the model where the DV was the raw feeling thermometer. The R-squared also seems to increase alongside it. The changing slope implies that when we truncate variation in our variables that we lose a lot of pertinent information about its association with covariates. This can give us reduced precision. 
+```{r}
+# lets try # get the slits down and then run it
+for (k in c(3, 5, 10, 50, 100)) {
+
+  data$category <- cut(data$ft_immig,
+                     breaks = k,
+                     labels = FALSE)
+
+  model <- lm(category ~ ft_dem, data = data)
+
+  slope <- coef(model)[2] * 100/k
+  r2 <- summary(model)$r.squared
+
+  print(c(K = k, slope = slope, R2 = r2))
+}
+
+# then compare to raw model one again
+raw <- lm(ft_immig ~ ft_dem, data = data)
+summary(raw)
+
+```
+
