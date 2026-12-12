@@ -1,0 +1,138 @@
+---
+title: "problem set 3"
+author: "Romero Moura"
+output: pdf_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+
+library(tidyr)
+library(dplyr)
+
+```
+
+1A) The article's estimand is a causal effect. Despite their research design's failure to be causally identified, their goal appears to be to evaluate the causal relationship between roll-call voting and a legislator's performance in an election. The authors could be clearer about their research goals in the article. While their causal estimand is clearly causal, they often cloak their paper with terms one would associate with description. For example, in the abstract, they state that they seek to investigate the "relationship between" two variables, and not one's impact on another. In their theory section, they then use language more associated with causality, such as "impact on" (p.4). The authors should have been more clear when presenting their research objectives, and then also been consistent with their choice of verbiage that stemmed from that decision.
+
+1B) The authors are somewhat clear about their estimands, although there could be room for improvement. Their theoretical estimand is the impact of legislative voting, specifically extreme ideological voting, on a legislator's subsequent electoral performance. It could be argued that the authors could have done a better job defending the connection between their empirical estimand and their theoretical estimand. They initially defined legislative extremity as voting with the extremes of one's own party, while their measure is a proportion of times the legislator voted for a liberal position. The authors should have done a better job connecting the two, as it is quite feasible that the measure does not capture the theoretical estimand. They should have been able to dissuade readers from the idea that their measure would mask instances of ideological extremity through the use of this coarse measure. This harms the connection between the empirical and theoretical estimands, since we are unsure if the former appropriately captures the latter.
+
+1C) The authors' causal identification strategy is selection on observables. Since they cannot manipulate a legislator's voting behavior in Congress, they're forced to argue, or assume, that the treatment assignment is random conditional on these controls. 
+
+1D) The paper provides support for the hypothesis that extreme ideological voting is associated with poorer electoral performance. However, the causal identification strategy does not allow us to interpret these coefficients as causal effects, since the possibility that confounders bias the results still looms large. The model of the data-generating process is well-defined. It does a good job of capturing the forces that may shape electoral outcomes in a particular legislative district. The main concerns would be the failure to include a variable that captures the districts' economic performance and a variable that would capture other things that could affect the outcome, such as a scandal. Lastly, I have qualms about the challenger quality measure and the personal income measure. The challenger quality measure only measures whether a candidate has held office before, not if they are particularly popular or if they performed well while in office. The personal income measure purports to measure economic conditions, which should boost the president's party. However, since the paper is operating at the district level, it is difficult to argue against operationalizing economic performance at the district level as well.   
+
+1E) Despite its limitations, the paper still furthers science and our understanding of the world. It found evidence that the association between legislative voting and election outcomes was both significant and consistent over time. As a result, this study should prove to be an important stepping stone in this particular field of political science. It would be interesting to see if these results hold in more recent elections, and by including different, perhaps more apt, operationalizations of the concepts. Perhaps most importantly, this paper will be valuable to those in this field who are focused on causal effects and causal inference. This paper's contribution could be tested in an experimental setting, perhaps by manipulating voters' exposure to their legislator's voting record. 
+
+2A) NAs were dropped from both police and muslim feeling thermometers. The Party ID was reconstructed as a factor with Democrat as the reference category. Those who responded that were not sure what their party ID was, or that it was 'Other', were removed.
+```{r}
+data <- read.csv("thermometers_hw03.csv")
+
+data <- data %>%
+  drop_na(ft_police)
+
+data <- data %>%
+  drop_na(ft_muslim)
+
+data <- data[!data$party_id %in% c("Not sure", "Other"), ]
+data$party_id <- factor(data$party_id, levels = c("Democrat", "Independent", "Republican"))
+
+
+```
+
+2B) The model summary is printed below. The intercept is 67.8306. This means that the sample mean for Democrats' thoughts on the police are 67.8. The coefficient for Independents if 6.0884 and the coefficient for Repubilcans is 19.6063. This allows us to recover the sample means for those with these party id labels. Independents mean feelings toward the police is 73.919, whil for Republicans that figure is much higher, around 87.4. 
+```{r}
+model1 <- lm(ft_police ~ party_id, data = data)
+summary(model1)
+
+67.8306+6.0884
+```
+2C)The coefficient on ft_muslim in the first model is -0.08802, while it is 0.01870 in the fixed effects model. The coefficients differ because the second model is only estimating within unit change, while the first one is looking at both within unit and across-unit change. As a result, the second model's coefficient is telling us that, within each party id group, a one unit increase in one's reported feeling thermometer about muslims is associated with a 0.0187 increase in one's feelings towards the police. 
+```{r}
+model2 <- lm(ft_police ~ ft_muslim, data = data)
+
+model3 <- lm(ft_police ~ ft_muslim + party_id, data = data)
+
+summary(model2)
+summary(model3)
+
+```
+2D) The slope on the demeaned model is identical to the one from the fixed effects model. It appears that over 80% of the total variation in the feeling themrometer towards muslims occurs within parties. The fixed effects model uses the within unit variation. The between unit variation is absorbed by the intercepts for each group. 
+```{r}
+data <- data %>%
+  group_by(party_id) %>%
+  mutate(
+    ft_police_dm = ft_police - mean(ft_police, na.rm = TRUE),
+    ft_muslim_dm = ft_muslim - mean(ft_muslim, na.rm = TRUE)
+  ) %>%
+  ungroup()
+
+model4 <- lm(ft_police_dm ~ ft_muslim_dm - 1, data = data)
+
+summary(model4)
+
+# check the within unit variance vs total variance
+data <- data %>%
+  group_by(party_id) %>%
+  mutate(ft_muslim_dm = ft_muslim - mean(ft_muslim, na.rm = TRUE)) %>%
+  ungroup()
+
+# get within-party variation, then total
+within <- var(data$ft_muslim_dm, na.rm = TRUE)
+
+# Total variance
+total <- var(data$ft_muslim, na.rm = TRUE)
+
+# abswer question
+within / total
+
+```
+
+2E) The pooled model's coefficient is -0.08802 with a standard error of 0.01176 The neighborhood fixed effects model's coefficient is -0.08228 with a standard error of 0.03004. The party id fixed effects model's coefficient is 0.01870 with a standard error of 0.97908. The standard error for the fixed effects models is often higher, since it involves eliminating variation in the dependent variable. Doing this can also change the sign and magnitude of the coefficient realtive to the pooled model
+```{r}
+summary(model2)
+
+again <- lm(ft_police ~ ft_muslim + factor(neighborhood), data = data)
+summary(again)
+
+```
+
+2F) After adding those control variables, the coefficient becomes 0.04524.This is different from the original fixed effects coefficient of 0.01870. This suggests that education, race, and gender may have been confounding the relationship between the two feeling thermometers. This change implies that the party fixed effects was not able to protect our estimates against these counfounders. If the inclusion of these variables had not altered the dependent variable, we would be able to conlcude that they do not play a role in confounding results here. However, we would not be able to conclude thta we would be able to overcome other confounders. 
+```{r}
+model_f <- lm(ft_police ~ ft_muslim + party_id + educ + race + sex, data = data)
+summary(model_f)
+summary(model3)
+```
+
+2G) The slope for democrats is 0.05214468, the slope for Independents is -0.02435443, and the slopee for Republicans is 0.04057246. The F-test rejects the null hypothesis that the slopes do not vary between groups. Analysis of the R-squared shows us that the model's explanatory power over the data increases as we move from the pooled model to the fixed effects model. Allowing the slopes to vary also incrementally increases R-squared over the fixed effects model. The RMSE also steadily decreases as we tweak our model. Based on these results, you could make the argument either way. Allowing the slopes to vary is technically 'improving' our measures of goodness-of-fit, but only slightly. However, the fact that the F-test indicates that the slopes do indeed vary, suggests that if our estimand is how these effects vary by party, we should include the interaction term. 
+```{r}
+int <- model3 <- lm(ft_police ~ ft_muslim * party_id, data = data)
+
+summary(int)
+
+coef(int)[ "ft_muslim" ]
+
+coef(int)["ft_muslim"] +
+  coef(int)["ft_muslim:party_idIndependent"]
+
+coef(int)["ft_muslim"] +
+  coef(int)["ft_muslim:party_idRepublican"]
+
+
+fe <- lm(ft_police ~ ft_muslim + party_id, data = data)
+
+# ftest comparing the models
+anova(fe, int)
+
+# comparing rsquared and rmse
+# R-squared
+summary(model2)$r.squared
+summary(fe)$r.squared
+summary(int)$r.squared
+
+# RMSE
+sqrt(mean(residuals(model2)^2))
+sqrt(mean(residuals(fe)^2))
+sqrt(mean(residuals(int)^2))
+```
+
+
+
